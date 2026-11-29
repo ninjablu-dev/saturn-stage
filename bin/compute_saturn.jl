@@ -3,13 +3,13 @@ using Pkg
 
 const BIN_DIR = @__DIR__
 const PROJECT_ROOT = abspath(joinpath(BIN_DIR, ".."))
-Pkg.activate(PROJECT_ROOT; io=devnull)
+Pkg.activate(BIN_DIR; io=devnull)
 
 using CSV
 using DataFrames
 using Printf
 
-include(joinpath(BIN_DIR, "Saturn.jl"))
+include(joinpath(PROJECT_ROOT, "src", "Saturn.jl"))
 using .Saturn
 
 const SATURN_FN = isdefined(Saturn, :SaturnCoefficient) ? Saturn.SaturnCoefficient : Saturn.saturn_coefficient

@@ -61,10 +61,10 @@ if ! "$PY_BIN" -m pip --version >/dev/null 2>&1; then
     "$PY_BIN" -m ensurepip --user 2>/dev/null || true
 fi
 
-if [ -f "requirements.txt" ]; then
+if [ -f "bin/requirements.txt" ]; then
     "$PY_BIN" -m pip install --user --upgrade pip 2>/dev/null || true
-    "$PY_BIN" -m pip install --user -r requirements.txt 2>/dev/null || \
-        "$PY_BIN" -m pip install --user --break-system-packages -r requirements.txt
+    "$PY_BIN" -m pip install --user -r bin/requirements.txt 2>/dev/null || \
+        "$PY_BIN" -m pip install --user --break-system-packages -r bin/requirements.txt
 else
     "$PY_BIN" -m pip install --user numpy scipy pandas scikit-learn umap-learn saturnscore threadpoolctl
 fi
@@ -89,14 +89,10 @@ fi
 # 4. INSTALLAZIONE E PRECOMPILAZIONE PACCHETTI JULIA
 # --------------------------------------------------
 echo "[4/4] Ripristino e precompilazione pacchetti Julia (Project.toml / Manifest.toml)..."
-julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+julia --project=bin -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
 
 echo "=================================================="
 echo "   SETUP COMPLETATO CON SUCCESSO!                 "
 echo "=================================================="
 echo " - Python: $($PY_BIN --version)"
 echo " - Julia:  $(julia --version)"
-echo ""
-echo "Ora puoi lanciare i benchmark con:"
-echo "  ./run_benchmark_ehr.sh"
-echo "  ./run_benchmark_geometric.sh"
