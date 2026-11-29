@@ -1,67 +1,84 @@
 # Saturn score
+
 ## Title
 Validation and translation of the Saturn coefficient for UMAP dimensionality reduction evaluation from Python to Julia.
 
 ## Description
 This repository contains Julia and Python scripts that execute experiments to assess the quality of Uniform Manifold Approximation and Projection (UMAP) dimensionality reductions using the **Saturn coefficient**.
-For four different geometric datasets, the scripts generate two-dimensional representations, apply UMAP dimensionality reduction, and compare the Saturn coefficient values obtained in Python and Julia to verify exact algebric and numerical correspondence.
+For six synthetic geometric datasets and clinical Electronic Health Record (EHR) datasets, the scripts generate two-dimensional UMAP projections and compare the Saturn coefficient values obtained in Python (`saturnscore`) and Julia (`Saturn.jl`) to verify exact algebraic and numerical correspondence.
 
 ## Project structure
-Organized according to computational biology project guidelines (Noble, 2009; Schnell, 2015):
-- `bin/`: Executable Julia and Python files, including the core Julia implementation (`Saturn.jl`) and dataset generation scripts (`generate_datasets.py`).
-- test/: Some snippets of code to get familiar with Julia.
+Organized according to computational biology project guidelines (Noble, 2023), keeping only `README.md`, `LICENSE`, and top-level project directories in the repository root:
+- `src/`: Core Julia module (`Saturn.jl`) implementing z-score standardization (`ddof=0` and `ddof=1`), BLAS-accelerated pairwise Euclidean distances, the Adjusted RV coefficient, and the Saturn coefficient.
+- `bin/`: Executable command-line scripts and environment configuration files (`Project.toml`, `Manifest.toml`, `pyproject.toml`, `requirements.txt`, `.python-version`):
+  - `setup.sh`: Automated setup script for Python 3.14, Julia, and required dependencies.
+  - `generate_datasets.py`: Generates the six 100-dimensional synthetic geometric datasets.
+  - `geometric_data_to_UMAP.py`: Computes 2D UMAP projections for the geometric datasets.
+  - `impute_ehr_datasets.py`: Performs column-mean imputation on raw EHR datasets.
+  - `ehr_data_to_UMAP.py`: Computes 2D UMAP projections for the imputed EHR datasets.
+  - `data_to_UMAP.py`: Generates on-the-fly 2D UMAP projections directly inside `data/` for any list of CSV files passed via CLI.
+  - `compute_saturn.py`: Computes the Saturn coefficient in Python (`saturnscore`) for one or more CSV datasets passed as command-line arguments.
+  - `compute_saturn.jl`: Computes the Saturn coefficient in Julia (`Saturn.jl`) for one or more CSV datasets passed as command-line arguments.
+  - `run_benchmark.sh`: Runs alternating Python and Julia Saturn evaluations sequentially across a list of CSV datasets.
+- `data/`: Input datasets (`geometric_datasets/`, `ehr_datasets/`, `ehr_datasets_imputed/`) and corresponding 2D UMAP projections (`geometric_umap/`, `ehr_umap_imputed/`).
 
 ## Datasets availability
 The geometric datasets employed in this study are generated deterministically using `scikit-learn` and saved in `data/geometric_datasets/`. Each dataset consists of 2,000 samples ($N=2000$) and 100 features ($M=100$):
 
 - **Concentric Circles** (`dataset_circles.csv`): 2,000 samples across 100 features, featuring 2D concentric circular manifolds (`factor=0.5`, `noise=0.05`) extended to 100D with Gaussian noise (`random_state=42`).
-
 - **Two Moons** (`dataset_moons.csv`): 2,000 samples across 100 features, forming two interleaving non-linear half-circles (`noise=0.05`) extended to 100D with Gaussian noise (`random_state=42`).
-
 - **Anisotropic Blobs** (`dataset_anisotropic.csv`): 2,000 samples across 100 features, generated with 3 clusters (`cluster_std=1.0`) and elongated using an affine transformation matrix (`random_state=170`).
-
 - **Varied Variance Blobs** (`dataset_varied_variance.csv`): 2,000 samples across 100 features, distributed across 3 Gaussian clusters with unequal variances (`cluster_std=[1.0, 2.5, 0.5]`, `random_state=170`).
-
 - **Isotropic / Neat Blobs** (`dataset_blobs.csv`): 2,000 samples across 100 features, distributed across 3 well-separated isotropic Gaussian clusters (`cluster_std=1.0`, `random_state=8`).
-
 - **Uniform / No Structure** (`dataset_no_structure.csv`): 2,000 samples across 100 features, generated from a uniform random distribution without any underlying cluster or manifold structure (`random_state=42`).
+
 To generate different dataset realizations, modify the `random_state` parameter in `bin/generate_datasets.py`. Keeping the same seed guarantees full reproducibility across runs.
 
 ## Code information, installation, and requirements
-To run the tests in this repository, you need the following software and packages installed on your computer:
-- **Python** (version >= 3.9) with packages: `numpy`, `pandas`, `scikit-learn`, `umap-learn`, `SaturnScore`
-- **Julia** (version >= 1.9) with packages: `CSV`, `DataFrames`, `Distances`, `LinearAlgebra`, `Statistics`, `UMAP`
+To run the experiments in this repository, you need the following software and packages installed:
+- **Python** (version `3.14`) with packages listed in `bin/requirements.txt`: `numpy`, `scipy`, `pandas`, `scikit-learn`, `umap-learn`, `saturnscore`, `threadpoolctl`
+- **Julia** (version `>= 1.9`, tested on `1.13.3`) with packages defined in `bin/Project.toml`: `CSV`, `DataFrames`, `Distances`, `LinearAlgebra`, `Printf`, `Statistics`, `Tables`, `PrecompileTools`
 
-You can install the required Python packages through this command:
+You can configure the entire Python and Julia environment automatically from the repository root by running:
 
-    pip install numpy pandas scikit-learn umap-learn SaturnScore
+    bash bin/setup.sh
 
-You can install the required Julia packages in the Julia REPL through these commands:
+Alternatively, you can install the dependencies manually:
 
-    using Pkg
-    Pkg.add(["CSV", "DataFrames", "Distances", "UMAP"])
+    pip install -r bin/requirements.txt
+    julia --project=bin -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
 
 ## Methodology
 Given an input data matrix $A$ ($n$ rows as samples and $m$ columns as features) and its low-dimensional UMAP projection $U$, the Saturn coefficient quantifies the preservation of both global and local data structures in an unsupervised manner:
-1. Both $A$ and $U$ are scaled column-wise to the $[-1, +1]$ range, obtaining $X = \text{scale}(A)$ and $Y = \text{scale}(U)$.
+1. Both $A$ and $U$ are standardized column-wise (zero mean and unit variance, $\text{ddof}=0$), obtaining $X = \text{standardize}(A)$ and $Y = \text{standardize}(U)$.
 2. Pairwise Euclidean distance matrices $D_X$ and $D_Y$ are computed across all rows of $X$ and $Y$, respectively.
-3. The similarity between $D_X$ and $D_Y$ is computed through the Adjusted RV coefficient: $\text{Saturn} = \text{AdjustedRV}(D_X, D_Y)$, yielding a real value in $[0, 1]$, where $0$ indicates no structure preservation and $1$ indicates complete structure preservation.
+3. The similarity between $D_X$ and $D_Y$ is computed through the Adjusted RV coefficient (Mayer et al., 2011): $\text{Saturn} = \text{AdjustedRV}(D_X, D_Y)$, yielding a real value in $[0, 1]$, where $0$ indicates no structure preservation and $1$ indicates complete structure preservation.
 
 ## Usage instructions
-### 1. Generate high-dimensional geometric datasets
-    python bin/generate_datasets.py
+### 1. Generate high-dimensional geometric datasets and 2D UMAP projections
+    python3.14 bin/generate_datasets.py
+    python3.14 bin/geometric_data_to_UMAP.py
 
-### 2. Compute 2D UMAP projections for all datasets
-    python bin/geometric_data_to_UMAP.py
+### 2. Preprocess EHR datasets and generate 2D UMAP projections
+    python3.14 bin/impute_ehr_datasets.py
+    python3.14 bin/ehr_data_to_UMAP.py
 
-### 3. Run the complete Julia-Python Saturn benchmark validation
-    julia bin/run_pipeline.jl
+### 3. Generate 2D UMAP projections on-the-fly for custom CSVs in `data/`
+    python3.14 bin/data_to_UMAP.py <file1.csv> [file2.csv ...]
 
-## Article
-Additional information about the Saturn coefficient is available in the reference publication:
+### 4. Compute Saturn scores in Python and Julia
+Run Python and Julia independently on a list of CSV datasets:
 
-Davide Chicco, Simone Melzi, Francesca Gasparini, and Giuseppe Jurman, "The advantages of our proposed Saturn coefficient over continuity and trustworthiness for UMAP dimensionality reduction evaluation", *PeerJ Computer Science*, 12:e3424, 2026.
-DOI: [https://doi.org/10.7717/peerj-cs.3424](https://doi.org/10.7717/peerj-cs.3424)
+    python3.14 bin/compute_saturn.py data/geometric_datasets/*.csv
+    julia -t auto bin/compute_saturn.jl data/geometric_datasets/*.csv
+
+Or run the alternating Python-Julia benchmark across all specified datasets:
+
+    bash bin/run_benchmark.sh data/geometric_datasets/*.csv
+
+## References
+- **Saturn coefficient:** Davide Chicco, Simone Melzi, Francesca Gasparini, and Giuseppe Jurman, "The advantages of our proposed Saturn coefficient over continuity and trustworthiness for UMAP dimensionality reduction evaluation", *PeerJ Computer Science*, 12:e3424, 2026. DOI: [https://doi.org/10.7717/peerj-cs.3424](https://doi.org/10.7717/peerj-cs.3424)
+- **Project organization:** William Stafford Noble, "Ten simple rules for defining a computational biology project", *PLoS Computational Biology*, 19(1):e1010786, 2023. DOI: [https://doi.org/10.1371/journal.pcbi.1010786](https://doi.org/10.1371/journal.pcbi.1010786)
 
 ## Contributions
 This repository was developed by Francesco Mandunzio under the supervision of Prof. Davide Chicco at the Dipartimento di Informatica, Sistemistica e Comunicazione (DISCo), Università degli Studi di Milano-Bicocca (Milan, Italy).
