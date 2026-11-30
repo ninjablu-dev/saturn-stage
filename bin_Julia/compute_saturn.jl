@@ -10,7 +10,7 @@ using CSV
 using DataFrames
 using Printf
 
-include(joinpath(PROJECT_ROOT, "src", "Saturn.jl"))
+include(joinpath(@__DIR__, "Saturn.jl"))
 using .Saturn
 
 const SATURN_FN = isdefined(Saturn, :SaturnCoefficient) ? Saturn.SaturnCoefficient : Saturn.saturn_coefficient
