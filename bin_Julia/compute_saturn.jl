@@ -4,6 +4,7 @@ using Pkg
 const BIN_DIR = @__DIR__
 const PROJECT_ROOT = abspath(joinpath(BIN_DIR, ".."))
 Pkg.activate(BIN_DIR; io=devnull)
+include(joinpath(BIN_DIR, "Saturn.jl"))
 
 using CSV
 using DataFrames
