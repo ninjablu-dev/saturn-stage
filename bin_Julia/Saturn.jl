@@ -1,180 +1,114 @@
 module Saturn
 
-import Pkg
-
-# 1. Funzione per verificare ed installare i pacchetti mancanti
-function check_and_install_packages(packages::Vector{String})
-    installed = keys(Pkg.project().dependencies)
-    missing_pkgs = String[]
-    
-    for pkg in packages
-        if !(pkg in installed)
-            push!(missing_pkgs, pkg)
-        end
-    end
-    
-    if !isempty(missing_pkgs)
-        println("[JULIA - Saturn.jl] Pacchetti mancanti rilevati: ", join(missing_pkgs, ", "))
-        println("[JULIA - Saturn.jl] Inizio installazione automatica...")
-        Pkg.add(missing_pkgs)
-    end
-end
-
-# Controllo dipendenze essenziali del modulo
-REQUIRED_PACKAGES = ["Statistics", "LinearAlgebra"]
-check_and_install_packages(REQUIRED_PACKAGES)
-
 using Statistics
 using LinearAlgebra
+using Distances
 
 export standard_scaler, standardize_ddof1, pairwise_euclidean, AdjustedRV, SaturnCoefficient
 
 """
-Standardizzazione ddof=0 in-place senza allocare nuove matrici.
+Z-score standardization with ddof=0 using Statistics.
 """
-function standard_scaler!(out::Matrix{Float64}, mat::Matrix{Float64})
-    n, p = size(mat)
-    @inbounds for j in 1:p
-        μ = 0.0
-        @simd for i in 1:n
-            μ += mat[i, j]
-        end
-        μ /= n
-        
-        var_sum = 0.0
-        @simd for i in 1:n
-            diff = mat[i, j] - μ
-            var_sum += diff * diff
-        end
-        σ = sqrt(var_sum / n)
-        σ_safe = σ == 0.0 ? 1.0 : σ
-        
-        @simd for i in 1:n
-            out[i, j] = (mat[i, j] - μ) / σ_safe
-        end
-    end
-    return out
-end
-
 function standard_scaler(mat::Matrix{Float64})
-    out = similar(mat)
-    return standard_scaler!(out, mat)
+    μ = mean(mat, dims=1)
+    σ = std(mat, dims=1, corrected=false)
+    σ_safe = ifelse.(σ .== 0.0, 1.0, σ)
+    return (mat .- μ) ./ σ_safe
 end
 
-function standardize_ddof1!(out::Matrix{Float64}, mat::Matrix{Float64})
-    n, p = size(mat)
-    @inbounds for j in 1:p
-        μ = 0.0
-        @simd for i in 1:n
-            μ += mat[i, j]
-        end
-        μ /= n
-        
-        var_sum = 0.0
-        @simd for i in 1:n
-            diff = mat[i, j] - μ
-            var_sum += diff * diff
-        end
-        σ = sqrt(var_sum / (n - 1))
-        σ_safe = σ == 0.0 ? 1.0 : σ
-        
-        @simd for i in 1:n
-            out[i, j] = (mat[i, j] - μ) / σ_safe
-        end
-    end
-    return out
-end
-
+"""
+Sample standardization with ddof=1 using Statistics.
+"""
 function standardize_ddof1(mat::Matrix{Float64})
-    out = similar(mat)
-    return standardize_ddof1!(out, mat)
+    μ = mean(mat, dims=1)
+    σ = std(mat, dims=1, corrected=true)
+    σ_safe = ifelse.(σ .== 0.0, 1.0, σ)
+    return (mat .- μ) ./ σ_safe
 end
 
 """
-Calcolo ultra-veloce della matrice di distanza euclidea tramite BLAS (syrk!).
+Compute the pairwise Euclidean distance matrix between rows using Distances.jl.
 """
-function pairwise_euclidean!(D::Matrix{Float64}, mat::Matrix{Float64})
-    n, p = size(mat)
-    norms = Vector{Float64}(undef, n)
-    @inbounds for i in 1:n
-        s = 0.0
-        @simd for j in 1:p
-            s += mat[i, j]^2
-        end
-        norms[i] = s
-    end
-
-    # Sfrutta le librerie BLAS C-level per il prodotto Gramiano
-    BLAS.syrk!('U', 'N', 1.0, mat, 0.0, D)
-
-    @inbounds for i in 1:n
-        D[i, i] = 0.0
-        for j in (i+1):n
-            gram = D[i, j]
-            d2 = norms[i] + norms[j] - 2.0 * gram
-            val = d2 > 0.0 ? sqrt(d2) : 0.0
-            D[i, j] = val
-            D[j, i] = val
-        end
-    end
-    return D
-end
-
 function pairwise_euclidean(mat::Matrix{Float64})
-    n = size(mat, 1)
-    D = Matrix{Float64}(undef, n, n)
-    return pairwise_euclidean!(D, mat)
+    return pairwise(Euclidean(), mat, dims=1)
 end
 
 """
-Calcola l'Adjusted RV coefficient (Mayer et al., 2011).
+Compute the Adjusted RV coefficient ('Maye' or 'Ghaziri').
 """
-function AdjustedRV(X1::Matrix{Float64}, X2::Matrix{Float64}; center::Bool=true)
-    n, p = size(X1)
-    _, q = size(X2)
-
+function AdjustedRV(X1::Matrix{Float64}, X2::Matrix{Float64}; version::AbstractString="Maye", center::Bool=true)
+    # Center the matrices by subtracting the mean of each column, if specified
     X1_c = center ? X1 .- mean(X1, dims=1) : copy(X1)
     X2_c = center ? X2 .- mean(X2, dims=1) : copy(X2)
 
+    # Get the number of rows and columns in X1 and the number of columns in X2
+    n, p = size(X1_c)
+    q = size(X2_c, 2)
+
+    # Compute the cross-product matrices for X1 and X2
     AA = X1_c * X1_c'
     BB = X2_c * X2_c'
 
-    ncols_prod = Float64(p * q)
-    ncols_1_sq = Float64(p * p)
-    ncols_2_sq = Float64(q * q)
+    if version == "Maye"
+        # Calculate the products of the number of columns
+        pq = Float64(p * q)
+        pp = Float64(p * p)
+        qq = Float64(q * q)
 
-    X1s = standardize_ddof1(X1_c)
-    X2s = standardize_ddof1(X2_c)
+        # Standardize X1 and X2 with ddof=1
+        X1s = standardize_ddof1(X1_c)
+        X2s = standardize_ddof1(X2_c)
 
-    AAs = X1s * X1s'
-    BBs = X2s * X2s'
+        AAs = X1s * X1s'
+        BBs = X2s * X2s'
 
-    factor = (n - 1.0) / (n - 2.0)
-    denom_sq = (n - 1.0)^2
+        factor = (n - 1.0) / (n - 2.0)
+        denom_sq = (n - 1.0)^2
 
-    tr_AAs_BBs = tr(AAs * BBs)
-    tr_AAs_AAs = tr(AAs * AAs)
-    tr_BBs_BBs = tr(BBs * BBs)
+        tr_AAs_BBs = dot(AAs, BBs)
+        tr_AAs_AAs = dot(AAs, AAs)
+        tr_BBs_BBs = dot(BBs, BBs)
 
-    xy = tr_AAs_BBs / (ncols_prod - factor * (ncols_prod - tr_AAs_BBs / denom_sq))
-    xx = tr_AAs_AAs / (ncols_1_sq - factor * (ncols_1_sq - tr_AAs_AAs / denom_sq))
-    yy = tr_BBs_BBs / (ncols_2_sq - factor * (ncols_2_sq - tr_BBs_BBs / denom_sq))
+        # Calculate intermediate values for RV adjustment
+        xy = tr_AAs_BBs / (pq - factor * (pq - tr_AAs_BBs / denom_sq))
+        xx = tr_AAs_AAs / (pp - factor * (pp - tr_AAs_AAs / denom_sq))
+        yy = tr_BBs_BBs / (qq - factor * (qq - tr_BBs_BBs / denom_sq))
 
-    val = (tr(AA * BB) / xy) / sqrt((tr(AA * AA) / xx) * (tr(BB * BB) / yy))
-    return val
+        # Calculate the adjusted RV value
+        RVadj_value = (dot(AA, BB) / xy) / sqrt((dot(AA, AA) / xx) * (dot(BB, BB) / yy))
+        return RVadj_value
+
+    elseif version == "Ghaziri"
+        tr_AA_BB = dot(AA, BB)
+        tr_AA_AA = dot(AA, AA)
+        tr_BB_BB = dot(BB, BB)
+
+        # Calculate the RV coefficient
+        rv = tr_AA_BB / sqrt(tr_AA_AA * tr_BB_BB)
+        # Calculate the mean RV under the null hypothesis
+        mrvB = sqrt(tr(AA)^2 / tr_AA_AA) * sqrt(tr(BB)^2 / tr_BB_BB) / (n - 1.0)
+        # Adjusted RV coefficient
+        aRV = (rv - mrvB) / (1.0 - mrvB)
+        return aRV
+
+    else
+        throw(ArgumentError("Unsupported or misspelled version of RV adjusted. Use 'Maye' or 'Ghaziri'."))
+    end
 end
 
 """
-Calcola il Saturn Coefficient tra X e Y.
+Compute the Saturn Coefficient between original_matrix and umap_output_layout.
 """
-function SaturnCoefficient(X::Matrix{Float64}, Y::Matrix{Float64})
-    Xs = standard_scaler(X)
-    Ys = standard_scaler(Y)
+function SaturnCoefficient(original_matrix::Matrix{Float64}, umap_output_layout::Matrix{Float64})
+    # Fit and transform the data
+    original_matrix_norm = standard_scaler(original_matrix)
+    umap_output_layout_norm = standard_scaler(umap_output_layout)
 
-    Dx = pairwise_euclidean(Xs)
-    Dy = pairwise_euclidean(Ys)
+    # Compute pairwise Euclidean distance matrices
+    original_matrix_norm_dist = pairwise_euclidean(original_matrix_norm)
+    umap_output_layout_dist = pairwise_euclidean(umap_output_layout_norm)
 
-    return AdjustedRV(Dx, Dy; center=true)
+    return AdjustedRV(original_matrix_norm_dist, umap_output_layout_dist; version="Maye", center=true)
 end
 
 end # module Saturn
