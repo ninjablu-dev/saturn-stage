@@ -35,7 +35,7 @@ for dataset in "${DATASETS[@]}"; do
 
     # --- PYTHON ---
     t2=$(date +%s.%N)
-    python3.14 bin_Python/compute_saturn.py "$dataset"
+    python3 bin_Python/compute_saturn.py "$dataset"
     t3=$(date +%s.%N)
     dt_py=$(awk "BEGIN {printf \"%.4f\", $t3 - $t2}")
     total_py=$(awk "BEGIN {printf \"%.4f\", $total_py + $dt_py}")

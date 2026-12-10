@@ -1,28 +1,45 @@
 #!/usr/bin/env python3
+import importlib
+import importlib.metadata
 import os
 import subprocess
 import sys
 
-# 1. Automatic dependency check and installation
 REQUIRED_PACKAGES = {
-    "numpy": "numpy",
-    "pandas": "pandas",
-    "scipy": "scipy",
-    "scikit-learn": "sklearn",
-    "umap-learn": "umap",
-    "saturnscore": "saturnscore",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.10.0",
+    "umap-learn": "0.6.0",
+    "saturnscore": "1.2.5",
 }
 
-missing_packages = []
-for package, import_name in REQUIRED_PACKAGES.items():
-    try:
-        __import__(import_name)
-    except ImportError:
-        missing_packages.append(package)
 
-if missing_packages:
-    print(f"[PYTHON] Installing missing packages: {', '.join(missing_packages)}...")
-    subprocess.check_call([sys.executable, "-m", "pip", "install", *missing_packages])
+def ensure_exact_packages():
+    to_install = []
+    for pkg, req_ver in REQUIRED_PACKAGES.items():
+        try:
+            installed_ver = importlib.metadata.version(pkg)
+            if installed_ver != req_ver:
+                to_install.append(f"{pkg}=={req_ver}")
+        except importlib.metadata.PackageNotFoundError:
+            to_install.append(f"{pkg}=={req_ver}")
+
+    if to_install:
+        print(
+            f"[PYTHON] Aligning required packages: {', '.join(to_install)}...",
+            flush=True,
+        )
+        cmd = [sys.executable, "-m", "pip", "install", "--upgrade", *to_install]
+        try:
+            subprocess.check_call(cmd)
+        except subprocess.CalledProcessError:
+            # Fallback per distribuzioni Linux recenti (Ubuntu/Xubuntu/Fedora) con PEP 668 attivo
+            subprocess.check_call([*cmd, "--break-system-packages"])
+        importlib.invalidate_caches()
+
+
+ensure_exact_packages()
 
 import numpy as np
 import pandas as pd

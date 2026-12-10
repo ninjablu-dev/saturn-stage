@@ -12,8 +12,8 @@ echo "=================================================="
 # 1. VERIFICA / INSTALLAZIONE PYTHON 3.14
 # --------------------------------------------------
 find_python314() {
-    if command -v python3.14 >/dev/null 2>&1; then
-        echo "python3.14"
+    if command -v python3 >/dev/null 2>&1; then
+        echo "python3"
         return 0
     elif python3 -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 14) else 1)' 2>/dev/null; then
         echo "python3"
@@ -27,8 +27,8 @@ PY_BIN=$(find_python314 || true)
 if [ -z "$PY_BIN" ]; then
     echo "[1/4] Python 3.14 non trovato. Avvio installazione automatica..."
     if command -v dnf >/dev/null 2>&1; then
-        echo " -> Rilevato Fedora/RHEL (dnf): installazione pacchetto python3.14..."
-        sudo dnf install -y python3.14
+        echo " -> Rilevato Fedora/RHEL (dnf): installazione pacchetto python3..."
+        sudo dnf install -y python3
     elif command -v brew >/dev/null 2>&1; then
         echo " -> Rilevato Homebrew (macOS/Linux): installazione python@3.14..."
         brew install python@3.14
@@ -41,7 +41,7 @@ if [ -z "$PY_BIN" ]; then
         fi
         uv python install 3.14
         mkdir -p "$HOME/.local/bin"
-        ln -sf "$(uv python find 3.14)" "$HOME/.local/bin/python3.14"
+        ln -sf "$(uv python find 3.14)" "$HOME/.local/bin/python3"
     fi
 
     PY_BIN=$(find_python314 || true)

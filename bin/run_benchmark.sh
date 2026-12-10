@@ -22,7 +22,7 @@ for dataset in "${DATASETS[@]}"; do
     echo "Dataset: $name"
 
     julia --startup-file=no --project=bin_Julia -t auto bin_Julia/compute_saturn.jl "$dataset"
-    python3.14 bin_Python/compute_saturn.py "$dataset"
+    python3 bin_Python/compute_saturn.py "$dataset"
 done
 
 echo "=================================================="
