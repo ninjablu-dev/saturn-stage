@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export PATH="$HOME/.juliaup/bin:$PATH"
+if ! command -v julia >/dev/null 2>&1; then
+    echo "[JULIA] Julia non trovato. Installazione automatica tramite juliaup..."
+    curl -fsSL https://install.julialang.org | sh -s -- -y
+    export PATH="$HOME/.juliaup/bin:$PATH"
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$PROJECT_ROOT"
