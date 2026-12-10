@@ -8,6 +8,11 @@ if ! command -v julia >/dev/null 2>&1; then
     export PATH="$HOME/.juliaup/bin:$PATH"
 fi
 
+if ! python3 -m pip --version >/dev/null 2>&1; then
+    echo "[PYTHON] pip non trovato. Installazione automatica di python3-pip..."
+    sudo apt-get update && sudo apt-get install -y python3-pip python3-venv
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$PROJECT_ROOT"
