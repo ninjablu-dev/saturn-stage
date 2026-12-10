@@ -4,13 +4,34 @@ using Pkg
 const BIN_DIR = @__DIR__
 const PROJECT_ROOT = abspath(joinpath(BIN_DIR, ".."))
 Pkg.activate(BIN_DIR; io=devnull)
-include(joinpath(BIN_DIR, "Saturn.jl"))
+
+# 1. Automatic dependency check and installation
+const REQUIRED_PACKAGES = ["CSV", "DataFrames", "Distances"]
+
+function ensure_packages(pkgs::Vector{String})
+    project_deps = keys(Pkg.project().dependencies)
+    missing_from_project = filter(p -> !(p in project_deps), pkgs)
+
+    if !isempty(missing_from_project)
+        println("[JULIA] Adding missing packages to Project.toml: ", join(missing_from_project, ", "))
+        Pkg.add(missing_from_project)
+    end
+
+    # Check if any required package is not yet installed in the environment
+    needs_instantiate = any(p -> Base.find_package(p) === nothing, pkgs)
+    if needs_instantiate
+        println("[JULIA] Installing required packages via Pkg.instantiate()...")
+        Pkg.instantiate()
+    end
+end
+
+ensure_packages(REQUIRED_PACKAGES)
 
 using CSV
 using DataFrames
 using Printf
 
-include(joinpath(@__DIR__, "Saturn.jl"))
+include(joinpath(BIN_DIR, "Saturn.jl"))
 using .Saturn
 
 const SATURN_FN = isdefined(Saturn, :SaturnCoefficient) ? Saturn.SaturnCoefficient : Saturn.saturn_coefficient
@@ -61,24 +82,24 @@ end
 
 function main()
     if isempty(ARGS)
-        println("Uso: ./compute_saturn.jl <file1.csv> [file2.csv ...]")
+        println("Usage: ./compute_saturn.jl <file1.csv> [file2.csv ...]")
         exit(1)
     end
 
     col_width = max(28, maximum(length(basename(f)) for f in ARGS))
-    println("--- RISULTATI SATURN (JULIA - CALCOLO IN MEMORIA) ---")
+    println("--- SATURN RESULTS (JULIA) ---")
 
     for target in ARGS
         orig_path = find_original_file(target, PROJECT_ROOT)
         if orig_path === nothing
-            println("[ATTENZIONE] File originale non trovato: $target")
+            println("[WARNING] Original file not found: $target")
             continue
         end
 
         fname = basename(orig_path)
         umap_path = find_umap_file(orig_path)
         if umap_path === nothing
-            println("[ATTENZIONE] File UMAP mancante per: $fname")
+            println("[WARNING] Missing UMAP file for: $fname")
             continue
         end
 

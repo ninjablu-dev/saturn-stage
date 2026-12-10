@@ -1,22 +1,28 @@
-#!/usr/bin/env python3.14
+#!/usr/bin/env python3
 import os
 import subprocess
 import sys
 
-# 1. Controllo ed installazione automatica delle dipendenze
+# 1. Automatic dependency check and installation
 REQUIRED_PACKAGES = {
     "numpy": "numpy",
     "pandas": "pandas",
     "scipy": "scipy",
+    "scikit-learn": "sklearn",
+    "umap-learn": "umap",
     "saturnscore": "saturnscore",
 }
 
+missing_packages = []
 for package, import_name in REQUIRED_PACKAGES.items():
     try:
         __import__(import_name)
     except ImportError:
-        print(f"[PYTHON] Pacchetto '{package}' non installato. Inizio installazione...")
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "--user", package])
+        missing_packages.append(package)
+
+if missing_packages:
+    print(f"[PYTHON] Installing missing packages: {', '.join(missing_packages)}...")
+    subprocess.check_call([sys.executable, "-m", "pip", "install", *missing_packages])
 
 import numpy as np
 import pandas as pd
@@ -55,7 +61,7 @@ def find_umap_file(orig_path: str) -> str | None:
 
 def main():
     if len(sys.argv) < 2:
-        print("Uso: ./compute_saturn.py <file1.csv> [file2.csv ...]")
+        print("Usage: ./compute_saturn.py <file1.csv> [file2.csv ...]")
         sys.exit(1)
 
     files = sys.argv[1:]
@@ -63,18 +69,18 @@ def main():
     project_root = os.path.abspath(os.path.join(bin_dir, ".."))
 
     col_width = max(28, max(len(os.path.basename(f)) for f in files))
-    print("--- RISULTATI SATURN (PYTHON VIA SATURNSCORE) ---")
+    print("--- SATURN RESULTS (PYTHON VIA SATURNSCORE) ---")
 
     for target in files:
         orig_path = find_original_file(target, project_root)
         if not orig_path:
-            print(f"[ATTENZIONE] File originale non trovato: {target}")
+            print(f"[WARNING] Original file not found: {target}")
             continue
 
         fname = os.path.basename(orig_path)
         umap_path = find_umap_file(orig_path)
         if not umap_path:
-            print(f"[ATTENZIONE] File UMAP mancante per: {fname}")
+            print(f"[WARNING] Missing UMAP file for: {fname}")
             continue
 
         df_orig = pd.read_csv(orig_path).select_dtypes(include=[np.number])
