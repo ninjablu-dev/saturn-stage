@@ -2,6 +2,7 @@
 import importlib
 import importlib.metadata
 import os
+import site
 import subprocess
 import sys
 
@@ -37,6 +38,10 @@ def ensure_exact_packages():
             # Fallback per distribuzioni Linux recenti (Ubuntu/Xubuntu/Fedora) con PEP 668 attivo
             subprocess.check_call([*cmd, "--break-system-packages"])
         importlib.invalidate_caches()
+        user_site = site.getusersitepackages()
+        if user_site not in sys.path:
+            sys.path.append(user_site)
+        site.addsitedir(user_site)
 
 
 ensure_exact_packages()
