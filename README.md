@@ -9,6 +9,10 @@ For six synthetic geometric datasets and clinical Electronic Health Record (EHR)
 
 ## Project structure
 Organized according to computational biology project guidelines (Noble, 2023), keeping only `README.md`, `LICENSE`, benchmark runners, and top-level project directories in the repository root:
+- `bin/`: Bash orchestration and setup scripts:
+  - `setup.sh`: Automated setup script for Python, Julia, and required dependencies.
+  - `run_benchmark.sh`: Runs alternating Python and Julia Saturn evaluations sequentially across a list of CSV datasets.
+  - `time_benchmark.sh`: Tracks and logs execution times across benchmark datasets.
 - `bin_Python/`: Python executable scripts and environment configuration (`requirements.txt`, `pyproject.toml`, `.python-version`):
   - `generate_datasets.py`: Generates the six 100-dimensional synthetic geometric datasets.
   - `geometric_data_to_UMAP.py`: Computes 2D UMAP projections for the geometric datasets.
