@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+export LC_NUMERIC=C
 set -euo pipefail
 
 export PATH="$HOME/.juliaup/bin:$PATH"
