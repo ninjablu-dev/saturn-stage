@@ -87,8 +87,6 @@ function main()
     end
 
     col_width = max(28, maximum(length(basename(f)) for f in ARGS))
-    println("--- SATURN RESULTS (JULIA) ---")
-
     for target in ARGS
         orig_path = find_original_file(target, PROJECT_ROOT)
         if orig_path === nothing
@@ -107,7 +105,7 @@ function main()
         Y = numeric_matrix(umap_path)
 
         saturn_score = SATURN_FN(X, Y)
-        @printf("Dataset: %-*s | Saturn Coefficient: %.20f\n", col_width, fname, saturn_score)
+        @printf("Dataset: %-72s | Saturn Coefficient: %.20f (Julia)\n", fname, saturn_score)
     end
 end
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+trap 'printf "\033[0m"' EXIT
 
 export PATH="$HOME/.juliaup/bin:$PATH"
 if ! command -v julia >/dev/null 2>&1; then
@@ -29,12 +30,14 @@ if [ "${#DATASETS[@]}" -eq 0 ]; then
 fi
 
 for dataset in "${DATASETS[@]}"; do
-    name="$(basename "$dataset")"
-    echo "--------------------------------------------------"
-    echo "Dataset: $name"
-
+    echo "----------------------------------------------------------------------------------------------------------------------------------"
+    printf '\033[95m'
     julia --startup-file=no --project=bin_Julia -t auto bin_Julia/compute_saturn.jl "$dataset"
+    printf '\033[0m'
+
+    printf '\033[96m'
     python3 bin_Python/compute_saturn.py "$dataset"
+    printf '\033[0m'
 done
 
 echo "=================================================="

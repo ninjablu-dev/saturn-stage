@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 export LC_NUMERIC=C
 set -euo pipefail
+trap 'printf "\033[0m"' EXIT
 
 export PATH="$HOME/.juliaup/bin:$PATH"
 if ! command -v julia >/dev/null 2>&1; then
@@ -35,26 +36,29 @@ summary=""
 
 for dataset in "${DATASETS[@]}"; do
     name="$(basename "$dataset")"
-    echo "--------------------------------------------------"
-    echo "Dataset: $name"
+    echo "----------------------------------------------------------------------------------------------------------------------------------"
 
     # --- JULIA ---
+    printf '\033[95m'
     t0=$(date +%s.%N)
     julia --startup-file=no --project=bin_Julia -t auto bin_Julia/compute_saturn.jl "$dataset"
     t1=$(date +%s.%N)
     dt_jl=$(awk "BEGIN {printf \"%.4f\", $t1 - $t0}")
     total_jl=$(awk "BEGIN {printf \"%.4f\", $total_jl + $dt_jl}")
     echo "-> Tempo iterazione Julia  ($name): ${dt_jl} s"
+    printf '\033[0m'
 
     # --- PYTHON ---
+    printf '\033[96m'
     t2=$(date +%s.%N)
     python3 bin_Python/compute_saturn.py "$dataset"
     t3=$(date +%s.%N)
     dt_py=$(awk "BEGIN {printf \"%.4f\", $t3 - $t2}")
     total_py=$(awk "BEGIN {printf \"%.4f\", $total_py + $dt_py}")
     echo "-> Tempo iterazione Python ($name): ${dt_py} s"
+    printf '\033[0m'
 
-    summary+=$(printf "  %-38s | Julia: %8.4f s | Python: %8.4f s\n" "$name" "$dt_jl" "$dt_py")$'\n'
+    summary+=$(printf "  %-72s | Julia: %8.4f s | Python: %8.4f s\n" "$name" "$dt_jl" "$dt_py")$'\n'
 done
 
 echo "=================================================="

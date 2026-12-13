@@ -91,7 +91,6 @@ def main():
     project_root = os.path.abspath(os.path.join(bin_dir, ".."))
 
     col_width = max(28, max(len(os.path.basename(f)) for f in files))
-    print("--- SATURN RESULTS (PYTHON VIA SATURNSCORE) ---")
 
     for target in files:
         orig_path = find_original_file(target, project_root)
@@ -112,7 +111,7 @@ def main():
         Y = df_umap.to_numpy(dtype=np.float64)
 
         saturn_score = Saturn_coefficient.SaturnCoefficient(X, Y)
-        print(f"Dataset: {fname:<{col_width}} | Saturn Coefficient: {saturn_score:.20f}")
+        print(f"Dataset: {fname:<72} | Saturn Coefficient: {saturn_score:.20f} (Python)")
 
 
 if __name__ == "__main__":
